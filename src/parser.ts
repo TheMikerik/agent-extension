@@ -15,6 +15,8 @@ export type TranscriptEvent =
   | { type: 'thinking'; timestamp: string }
   | { type: 'interrupted'; timestamp: string }
   | { type: 'prompt'; timestamp: string }
+  | { type: 'toolResult'; error: boolean; timestamp: string }
+  | { type: 'apiError'; timestamp: string }
   | { type: 'title'; title: string };
 
 export function parseLine(line: string): TranscriptEvent[] {
@@ -37,6 +39,9 @@ function parseObject(o: any): TranscriptEvent[] {
   const m = o.message;
   if (!m || typeof m !== 'object') return events;
   if (o.type === 'user') {
+    for (const b of Array.isArray(m.content) ? m.content : []) {
+      if (b?.type === 'tool_result') events.push({ type: 'toolResult', error: b.is_error === true, timestamp });
+    }
     const texts = userTexts(m.content);
     if (texts.some((t) => t.startsWith('[Request interrupted by user'))) events.push({ type: 'interrupted', timestamp });
     else if (!o.isMeta && texts.length && !texts[0].startsWith('<')) events.push({ type: 'prompt', timestamp });
@@ -53,6 +58,7 @@ function parseObject(o: any): TranscriptEvent[] {
       timestamp,
     });
   }
+  if (o.isApiErrorMessage === true) events.push({ type: 'apiError', timestamp });
   for (const b of Array.isArray(m.content) ? m.content : []) {
     if (b?.type === 'tool_use') {
       const filePath = b.input?.file_path ?? b.input?.notebook_path;

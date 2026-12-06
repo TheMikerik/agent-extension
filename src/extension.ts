@@ -41,15 +41,41 @@ export function activate(context: vscode.ExtensionContext) {
   void watcher.start();
   const timer = setInterval(push, TICK_MS);
 
+  const open = (column?: vscode.ViewColumn) =>
+    AgentPanel.show(context.extensionUri, () => {
+      lastSent = '';
+      push();
+    }, column);
+
   context.subscriptions.push(
     { dispose: () => { clearInterval(timer); clearTimeout(pending); watcher.dispose(); } },
-    vscode.commands.registerCommand('agentExtension.open', () =>
-      AgentPanel.show(context.extensionUri, () => {
-        lastSent = '';
-        push();
-      }),
-    ),
+    vscode.commands.registerCommand('agentExtension.open', () => open()),
   );
+
+  if (vscode.workspace.getConfiguration('agentExtension').get<boolean>('openOnStartup', true)) void openDocked(open);
+}
+
+// Opens the panel in a locked group on the right, a quarter of the width. The layout is only
+// changed when there is a single group, and the group is only locked when we own it (it was
+// created here or is empty), so the user's own editors are never rearranged or locked.
+async function openDocked(open: (column: vscode.ViewColumn) => void) {
+  const { tabGroups } = vscode.window;
+  const exec = (command: string, ...args: unknown[]) => vscode.commands.executeCommand(command, ...args);
+  const last = tabGroups.all[tabGroups.all.length - 1];
+  let column: vscode.ViewColumn | undefined;
+  if (tabGroups.all.length === 1) {
+    await exec('vscode.setEditorLayout', { orientation: 0, groups: [{ size: 0.75 }, { size: 0.25 }] });
+    column = vscode.ViewColumn.Two;
+  } else if (last && !last.tabs.length) {
+    column = last.viewColumn;
+  }
+  open(column ?? vscode.ViewColumn.Beside);
+  if (column === undefined) return;
+  try {
+    await exec('workbench.action.lockEditorGroup');
+  } finally {
+    await exec('workbench.action.focusFirstEditorGroup');
+  }
 }
 
 export function deactivate() {}

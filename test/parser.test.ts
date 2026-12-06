@@ -49,7 +49,7 @@ test('emits prompt only for text typed by the user', () => {
   const user = (content: string, extra = '') => parseLine(`{"type":"user"${extra},"message":{"role":"user","content":${content}},"timestamp":"t"}`).map((e) => e.type);
   assert.deepEqual(user('[{"type":"text","text":"Fix the bug"}]'), ['meta', 'prompt']);
   assert.deepEqual(user('"Find the config"'), ['meta', 'prompt']);
-  assert.deepEqual(user('[{"type":"tool_result","tool_use_id":"x","content":"ok"}]'), ['meta']);
+  assert.deepEqual(user('[{"type":"tool_result","tool_use_id":"x","content":"ok"}]'), ['meta', 'toolResult']);
   assert.deepEqual(user('"<system-reminder>x</system-reminder>"'), ['meta']);
   assert.deepEqual(user('"Caveat"', ',"isMeta":true'), ['meta']);
 });
@@ -102,4 +102,12 @@ test('starts over when the file shrinks', async () => {
   await reader.readNew();
   await copyFile(fixture('subagent.jsonl'), path);
   assert.equal(sumUsage(await reader.readNew()).output, 30);
+});
+
+test('reports tool results with their error flag and API errors', () => {
+  const result = (extra: string) => parseLine(`{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"x"${extra}}]},"timestamp":"t"}`).filter((e) => e.type === 'toolResult');
+  assert.deepEqual(result(''), [{ type: 'toolResult', error: false, timestamp: 't' }]);
+  assert.deepEqual(result(',"is_error":true'), [{ type: 'toolResult', error: true, timestamp: 't' }]);
+  const api = parseLine('{"type":"assistant","isApiErrorMessage":true,"message":{"role":"assistant","content":[{"type":"text","text":"API Error"}]},"timestamp":"t"}');
+  assert.deepEqual(api.map((e) => e.type), ['meta', 'apiError']);
 });

@@ -42,6 +42,46 @@ export const HERO: HeroFrames = {
   sleep: lying(HERO_STAND),
 };
 
+// Mage and archer reuse the knight's palette keys; they lunge instead of having an attack frame.
+const MAGE_STAND = [
+  '.....t...g',
+  '....ttt..c',
+  '...ttttt.c',
+  '..tttttttc',
+  '..hsses..c',
+  '...ssss..c',
+  '..tttttssc',
+  '..tttttt.c',
+  '..tccctt.c',
+  '.tttttttt.',
+  '.tttttttt.',
+  '..b....b..',
+  '.bb...bb..',
+];
+
+const ARCHER_STAND = [
+  '...tttt...',
+  '..ttttttc.',
+  '..tsses.mc',
+  '..tssss.mc',
+  '...ssss.mc',
+  '..ttttttmc',
+  '.ttttttssc',
+  '.s.tttt.mc',
+  '...cccc.mc',
+  '...tttt.c.',
+  '...t..t...',
+  '...b..b...',
+  '..bb.bb...',
+];
+
+function classFrames(stand: Sprite): HeroFrames {
+  return { stand, walk: [...stand.slice(0, 10), ...HERO_LEGS], attack: stand, sleep: lying(stand) };
+}
+
+// Knight, mage, archer: agents take them in turn.
+export const HEROES: HeroFrames[] = [HERO, classFrames(MAGE_STAND), classFrames(ARCHER_STAND)];
+
 const SMALL_STAND = [
   '..hhh...',
   '.hhhhh..',
@@ -62,22 +102,90 @@ export const SMALL_HERO: HeroFrames = {
   sleep: lying(SMALL_STAND),
 };
 
-export const MONSTER: Sprite = [
-  '.k..............k.',
-  '.kk............kk.',
-  '..kkggggggggggkk..',
-  '...gGGgggggggggg..',
-  '..gGGgggggggggggg.',
-  '..gGggeeggggeeggg.',
-  '.gggggpeggggpegggg',
-  '.gggggeeggggeegggg',
-  '.ggggggggggggggggg',
-  'ggggoooooooooggggg',
-  'ggggowowowowoggggg',
-  'ggggoooooooooggggg',
-  'gggggggggggggggggg',
-  '.gggggggggggggggg.',
+// Left half of a symmetric sprite; the highlight 'G' stays on the left only.
+function mirror(half: Sprite): Sprite {
+  return half.map((r) => r + [...r].reverse().join('').replace(/G/g, 'g'));
+}
+
+const OGRE = mirror([
+  '.kk..........',
+  '.kkk.........',
+  '..kkk........',
+  '...kkk..ddddd',
+  '....kkddggggg',
+  '.....dgGGGggg',
+  '....dgGGggggg',
+  '....dgGdddggg',
+  '....dggyypdgg',
+  '....dggyyyggg',
+  '....dgggggggd',
+  '....dggoooooo',
+  '....dgkowowow',
+  '....dggkooooo',
+  '...ddgggggggg',
+  '..dgGGddggggg',
+  '.dgGggd.dGggg',
+  'dggggd..dgggg',
+  'dgggd...dgggg',
+  'kkkd....ddggg',
+  'k.k.....ddgdd',
+  '........dgg..',
+  '.......dddd..',
+]);
+
+const SLIME = mirror([
+  '........ggg',
+  '......ggGgg',
+  '.....gGGggg',
+  '....gGGgggg',
+  '...gGgggggg',
+  '..gGgeeeggg',
+  '..gGgeppggg',
+  '.ggggeeeggg',
+  '.gggggggggg',
+  '.ggggoggggg',
+  'gggggoooooo',
+  'ggggggggggg',
+  'dgggggggggg',
+  'ddggggggggd',
+  '.dddddddddd',
+  '..d....d...',
+]);
+
+// Closed eyes: the lowest eye row becomes a dark line, the rows above it skin.
+function blink(s: Sprite): Sprite {
+  const eye = /[yep]/g;
+  const last = s.length - 1 - [...s].reverse().findIndex((r) => /[yep]/.test(r));
+  return s.map((r, i) => r.replace(eye, i === last ? 'd' : 'g'));
+}
+
+export interface MonsterKind {
+  name: string;
+  frames: { open: Sprite; blink: Sprite };
+}
+
+export const MONSTERS: MonsterKind[] = [
+  { name: 'Ogre', frames: { open: OGRE, blink: blink(OGRE) } },
+  { name: 'Slime', frames: { open: SLIME, blink: blink(SLIME) } },
 ];
+
+export const TENT: Sprite = [
+  '..........l..........',
+  '.........tlt.........',
+  '........ttlTT........',
+  '.......tttlTTT.......',
+  '......ttttoTTTT......',
+  '.....tttttooTTTT.....',
+  '....ttttttoooTTTT....',
+  '...tttttttooooTTTT...',
+  '..ttttttttoooooTTTT..',
+  '.tttttttttoooooTTTTT.',
+  'lttttttttooooooTTTTTl',
+];
+
+export const LOG_SEAT: Sprite = ['LlLlLlLlL', 'lLlLlLlLl'];
+export const BONES: Sprite = ['k...k', '.k.k.', '..k..', '.k.k.', 'k...k'];
+export const SKULL: Sprite = ['.kkk.', 'kokok', 'kkkkk', '.kwk.'];
 
 const LOGS = ['.lLlLlLl.', 'Ll.lLl.lL'];
 export const FIRE: Sprite[] = [
@@ -92,6 +200,22 @@ export const ICONS = {
   command: ['kkkkkkk', 'kgkkkkk', 'kkgkkkk', 'kgkgggk', 'kkkkkkk'],
   think: [['w'], ['w.w'], ['w.w.w']],
 };
+
+const GLYPHS: Record<string, string> = {
+  '0': '111101101101111', '1': '010110010010111', '2': '111001111100111', '3': '111001111001111', '4': '101101111001001',
+  '5': '111100111001111', '6': '111100111101111', '7': '111001010010010', '8': '111101111101111', '9': '111101111001111',
+  '.': '000000000000010', '!': '010010010000010', '?': '111001010000010', k: '100101110101101', M: '101111111101101', z: '000111001010111',
+};
+
+// A 3x5 pixel font (key 'n') for damage numbers and sleep marks.
+export function pixelText(text: string): Sprite {
+  const rows = ['', '', '', '', ''];
+  for (const ch of text) {
+    const g = GLYPHS[ch] ?? '0'.repeat(15);
+    for (let r = 0; r < 5; r++) rows[r] += g.slice(r * 3, r * 3 + 3).replace(/1/g, 'n').replace(/0/g, '.') + '.';
+  }
+  return rows.map((r) => r.slice(0, -1));
+}
 
 export function size(s: Sprite): [number, number] {
   return [Math.max(...s.map((r) => r.length)), s.length];

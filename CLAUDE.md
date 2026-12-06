@@ -8,7 +8,7 @@ VS Code / Cursor extension: a read-only, pixel-art RPG dashboard of all running 
 - Fun metaphor: each agent is an RPG hero fighting a monster. Every assistant message is a "hit" labelled with the tokens it used. A per-agent damage overview accumulates while the agent is active. Subagents appear as extra heroes.
 - Scene has two zones: a battlefield for active agents and a camp/tavern where idle agents rest by the fire. Agents walk between them as their state changes.
 - Personal tool first (macOS, Claude Code Pro plan, Cursor + VS Code). Possibly public later, so keep the code clean, but do not build for it yet.
-- Out of scope: controlling/launching agents, other agent CLIs, Windows/Linux, telemetry, sounds, status bar, notifications, auto-opening the panel.
+- Out of scope: controlling/launching agents, other agent CLIs, Windows/Linux, telemetry, sounds, status bar, notifications.
 
 ## Hard rules
 
@@ -16,7 +16,7 @@ VS Code / Cursor extension: a read-only, pixel-art RPG dashboard of all running 
 - Follow the `karpathy-guidelines` skill for all coding: think first, minimum code, surgical changes, verifiable goals.
 - Style: TypeScript, minimalistic, no comments unless needed to understand non-obvious logic. No frameworks in the webview (plain TS + canvas). Build with esbuild. Minimal dependencies.
 - Tests: unit tests for the transcript parser only.
-- Naming in UI: "Agent 1", "Agent 2", ... Colours follow the VS Code theme (CSS variables).
+- Naming in UI: "<project> 1", "<project> 2", ... (numbers per project); the session title is shown under the name. Colours per project (hash); the rest of the colours follow the VS Code theme (CSS variables).
 - Language: this file and all code in English; `DOKUMENTACE.md` in Czech.
 - Work autonomously in this project, but keep `DOKUMENTACE.md` up to date when architecture, data flow or decisions change. No need to log every small change.
 - Testing: the user never uses F5. After finishing each phase from `plan.md`, run `npm run install:cursor` so the user only has to run "Developer: Reload Window" in this project's window and open the extension.

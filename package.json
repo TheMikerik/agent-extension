@@ -5,12 +5,13 @@
   "version": "0.0.1",
   "publisher": "your-publisher",
   "license": "MIT",
+  "icon": "media/icon.png",
   "private": true,
   "engines": {
     "vscode": "^1.90.0"
   },
   "main": "./dist/extension.js",
-  "activationEvents": [],
+  "activationEvents": ["onStartupFinished"],
   "contributes": {
     "commands": [
       {
@@ -21,6 +22,11 @@
     "configuration": {
       "title": "Agent Extension",
       "properties": {
+        "agentExtension.openOnStartup": {
+          "type": "boolean",
+          "default": true,
+          "description": "Open the dashboard in a locked editor group on the right (a quarter of the width) when the editor starts."
+        },
         "agentExtension.limitBudgetTokens": {
           "type": "number",
           "default": 4000000,

@@ -5,12 +5,12 @@ import type { HostMessage, WebviewMessage } from './types';
 export class AgentPanel {
   private static current: AgentPanel | undefined;
 
-  static show(extensionUri: vscode.Uri, onReady: () => void) {
+  static show(extensionUri: vscode.Uri, onReady: () => void, column: vscode.ViewColumn = vscode.ViewColumn.Active) {
     if (AgentPanel.current) {
       AgentPanel.current.panel.reveal();
       return;
     }
-    AgentPanel.current = new AgentPanel(extensionUri, onReady);
+    AgentPanel.current = new AgentPanel(extensionUri, onReady, column);
   }
 
   static isOpen() {
@@ -21,9 +21,9 @@ export class AgentPanel {
     void AgentPanel.current?.panel.webview.postMessage(message);
   }
 
-  private constructor(extensionUri: vscode.Uri, onReady: () => void) {
+  private constructor(extensionUri: vscode.Uri, onReady: () => void, column: vscode.ViewColumn) {
     const distUri = vscode.Uri.joinPath(extensionUri, 'dist');
-    this.panel = vscode.window.createWebviewPanel('agentExtension', 'Agent Extension', vscode.ViewColumn.Active, {
+    this.panel = vscode.window.createWebviewPanel('agentExtension', 'Agent Extension', column, {
       enableScripts: true,
       localResourceRoots: [distUri],
       retainContextWhenHidden: true,

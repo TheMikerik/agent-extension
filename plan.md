@@ -80,13 +80,39 @@ Postup po krocích. Každý krok má kritérium "hotovo", které se ověří, ne
 
 ## Fáze 7: UI nad scénou
 
-- [ ] Souhrn nahoře: počet běžících agentů, celkové tokeny, odhad limitu (procenta a bar)
-- [ ] Karta agenta: název, projekt, aktuální soubor / činnost, tokeny, cena, doba běhu, context bar
-- [ ] Damage přehled: tokeny každého agenta za aktuální souboj (zpráva o boji se resetuje po porážce monstra nebo po 5 minutách bez aktivity)
-- [ ] Sekce statistik (dnes, 7 dní, podle projektu)
-- [ ] Prázdný stav: "Žádní agenti nebězí" s hrdiny spícími v táboře
+- [x] Souhrn nahoře: počet běžících agentů, celkové tokeny, odhad limitu (procenta a bar)
+- [x] Karta agenta: název, projekt, aktuální soubor / činnost, tokeny, cena, doba běhu, context bar
+- [x] Damage přehled: tokeny každého agenta za aktuální souboj (zpráva o boji se resetuje po porážce monstra nebo po 5 minutách bez aktivity)
+- [x] Sekce statistik (dnes, 7 dní, podle projektu)
+- [x] Prázdný stav: "Žádní agenti nebězí" s hrdiny spícími v táboře
 
 **Hotovo, když:** všechny údaje z požadavků (projekt, soubor, tokeny, cena, doba, kontext, počet agentů, limit) jsou vidět a sedí s daty ve Store.
+
+## Fáze 7b: Vylepšení scény a UI
+
+- [x] HP bar nad každým hrdinou: plný při práci, v idle se za 5 minut vyprázdní a hrdina zmizí; stejný bar s časem v kartě
+- [x] Scéna: předkreslené pozadí (obloha, hory, les, tráva, cesta, stan, kosti), stíny, záře ohně, částice zásahů a porážky
+- [x] Nová monstra (Ogre, Slime) s mrkáním, odskokem při zásahu, jménem a levelem
+- [x] UI: dlaždice souhrnu, dvousloupcové rozložení, nové karty, žebříček souboje, tabulka statistik s podílem
+
+## Fáze 7c: Rozložení podle návrhu A (v tabu editoru)
+
+- [x] Tab v editoru zůstává a využívá celou šířku; použitelný i v úzké skupině editoru
+- [x] Scéna 120 pixelů vysoká, velikost pixelu roste se šířkou tabu (max. 65 % výšky tabu), ostré pixely
+- [x] Hezčí scéna: dithering oblohy, sníh na horách, osvětlené svahy, procedurální smrky, světlušky, pixelové písmo čísel
+- [x] Povolání hrdinů (rytíř, mág, lukostřelec), subagent jako panoš v barvě rodiče
+- [x] UI pod scénou: 4 dlaždice (vč. 5h limitu s barem), mřížka karet s portréty, vpravo damage meter jako skládaný bar a 7 dní podle projektu
+
+## Fáze 7d: Interaktivita, pozornost, statistiky
+
+- [x] Klik na hrdinu / kartu: výběr, detail (model, tokeny, posledních 5 nástrojů), šipka ve scéně, tooltip
+- [x] Subagenti ve formaci kolem rodiče s tečkovaným spojením a počtem na kartě rodiče
+- [x] Stav "čeká na tebe" a "chyba": červeně pulzující hrdina, karta a dlaždice
+- [x] Varování před 5h limitem (dlaždice pulzuje od 90 %)
+- [x] Jména podle projektu ("agent extension 1"), barva podle hashe projektu, název session pod jménem
+- [x] Automatické otevření při startu vpravo, 1/4 šířky, zamčená skupina (`agentExtension.openOnStartup`)
+- [x] Tlačítko ✕ na kartě skryje agenta ze scény; HP bar nebliká; klidnější oheň
+- [x] Testy parseru (tool_result, API chyba)
 
 ## Fáze 8: Ověření v reálném provozu
 
@@ -116,7 +142,7 @@ Postup po krocích. Každý krok má kritérium "hotovo", které se ověří, ne
 - Replay session
 - Sprity generované AI
 - Třídy hrdinů podle nástroje
-- Panel dole (WebviewView) a status bar
+- Status bar
 - Hooks jako přesnější zdroj stavu
 - Přesnější limit přes neoficiální endpoint (volitelně)
 - Publikace: VS Code Marketplace (vsce, publisher, PAT) a Open VSX (ovsx) pro Cursor

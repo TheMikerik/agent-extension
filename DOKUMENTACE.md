@@ -4,21 +4,21 @@ Stav: návrh před implementací (MVP). Body označené **[ověřit]** jsou pře
 
 ## 1. Co to je
 
-Rozšíření pro VS Code a Cursor, které v editorovém tabu zobrazuje pixelartovou RPG scénu. Každý běžící agent Claude Code (napříč všemi projekty) je hrdina bojující s monstrem. Rozšíření jen pozoruje, nic neovládá.
+Rozšíření pro VS Code a Cursor, které v tabu editoru (mezi otevřenými soubory) zobrazuje pixelartovou RPG scénu a pod ní přehled agentů. Každý běžící agent Claude Code (napříč všemi projekty) je hrdina bojující s monstrem. Rozšíření jen pozoruje, nic neovládá.
 
 Cíl MVP: přehled běžících agentů, jejich aktivita, tokeny, cena, délka běhu, context window a odhad využití limitu plánu Pro. Platforma: macOS.
 
 ## 2. Koncept scény
 
-- Jeden agent = jeden hrdina, subagenti = další menší hrdinové u svého rodiče.
+- Jeden agent = jeden hrdina, subagenti = další menší hrdinové (panoši) u svého rodiče. Hrdinové se střídají v povoláních rytíř, mág, lukostřelec a v barvách `charts-*` podle čísla agenta; panoš má světlejší barvu rodiče.
 - Scéna má dvě zóny: **bojiště** (aktivní agenti) a **tábor / hospoda** (nečinní agenti sedí u ohně nebo u stolu). Když agent začne pracovat, vyrazí z tábora na bojiště, když skončí, vrátí se do tábora. Stav idle tak není jen stojící postava.
 - Jedno monstrum na bojišti. Každá assistant zpráva = úder; nad hrdinou vyletí číslo s tokeny dané zprávy.
-- U každého hrdiny karta: název (Agent 1, 2, ...), projekt, aktuální soubor nebo činnost, tokeny, cena, doba běhu, context window (progress bar).
+- U každého hrdiny karta: název (projekt + číslo, např. agent extension 1), název session od Claude, větev, aktuální soubor nebo činnost, tokeny, cena, doba běhu, context window (progress bar).
 - Souhrn nahoře: počet běžících agentů, celkové tokeny, odhad zbývajícího limitu.
 - Přehled "damage": kolik tokenů každý agent během souboje způsobil, roste, dokud je aktivní.
 - Statistiky (záložka nebo sekce): tokeny a cena dnes / týden, podle projektu.
 - Stavy hrdiny: idle (tábor), přemýšlí, píše kód, čte soubory, spouští příkazy, čeká na schválení, hotovo, chyba, spí (tábor).
-- Dokončený agent zůstane viditelný 5 minut, nejdřív v táboře, a pak zmizí.
+- Dokončený agent zůstane viditelný 5 minut, nejdřív v táboře, a pak zmizí. Nad každým hrdinou je bar "života": plný, dokud agent pracuje, po přechodu do idle se za 5 minut vyprázdní (zelený, od 50 % žlutý, od 20 % červený a bliká). Prázdný bar = agent právě mizí.
 - Možné později (zatím mimo MVP): monstrum jako vizualizace limitu (HP = zbývající limit), dungeon s místnostmi podle projektů, levelování hrdinů, replay session.
 - Barvy podle tématu VS Code (CSS proměnné). Sprity v MVP generované kódem (SVG / pixelové matice), později případně AI.
 
@@ -46,7 +46,7 @@ Moduly extension hostu:
 |---|---|
 | `watcher` | Sleduje `~/.claude/projects` rekurzivně (`fs.watch`) a každé 2 s projde adresáře (polling jako záloha). Soubor se čte jen při změně `mtime`. Soubory starší než 24 h se nečtou, dokud se nezmění; pak se načtou celé od začátku. Hlavní session `<projekt>/<sessionId>.jsonl`, subagenti `<projekt>/<sessionId>/subagents/agent-<id>.jsonl`. Počáteční načtení ~130 ms. |
 | `parser` | Čte jsonl inkrementálně od posledního byte offsetu, ignoruje neúplné poslední řádky, vrací události `meta`, `usage` (deduplikované podle `message.id`), `tool` (s `filePath`), `thinking`, `prompt`, `interrupted`, `title`. |
-| `store` | Stav po agentech: tokeny, kontext, aktuální nástroj a soubor, projekt (název složky prvního `cwd`), čas začátku a poslední aktivity, stav. Identita z cesty: hlavní agent má `id = sessionId`, subagent `id = agentId` a `parentId = sessionId`. Jména "Agent N" se přidělují nejnižším volným číslem podle času startu a drží, dokud je agent viditelný. Cena přibude ve fázi 4. |
+| `store` | Stav po agentech: tokeny, kontext, aktuální nástroj a soubor, projekt (název složky prvního `cwd`), čas začátku a poslední aktivity, stav. Identita z cesty: hlavní agent má `id = sessionId`, subagent `id = agentId` a `parentId = sessionId`. Jména "<projekt> N" (pomlčky a podtržítka se mění na mezery) se přidělují nejnižším volným číslem v rámci projektu a drží, dokud je agent viditelný. Cena přibude ve fázi 4. |
 | `pricing` | Tabulka cen za 1M tokenů a kontextového okna podle modelu (input, output, cache read, cache write 5m / 1h, příplatek za dlouhý prompt u Haiku). Ceny je potřeba hlídat ručně v kódu. Neznámý model dostane cenu aktuálního modelu stejné rodiny (fable / opus / sonnet / haiku, jinak Opus), okno 200k a příznak odhadu. |
 | `limits` | Čisté funkce: součty za 5h okno limitu, dnes, 7 dní a podle projektu (viz 6). Store drží záznam každé assistant zprávy (čas, projekt, tokeny, cena) za posledních 7 dní. |
 | `panel` | Otevření webview tabu v editoru (`createWebviewPanel`), posílání snapshotů, obnova při znovuotevření. |
@@ -55,9 +55,9 @@ Moduly webview:
 
 | Modul | Úkol |
 |---|---|
-| `main` | Canvas scény, `ResizeObserver` (backing store = logické rozlišení 320×180 × celé číslo, takže pixely zůstanou ostré), smyčka `requestAnimationFrame` ~30 fps jen při viditelném tabu (`visibilitychange`), přenačtení barev při změně tématu (`MutationObserver` na `class`/`style` u `body`). Pod scénou zatím textový výpis z fáze 5. |
-| `scene` | Hrdinové, monstrum, oheň, létající čísla. Rozložení: tábor vlevo (hrdinové v elipse kolem ohně), bojiště vpravo (řady po 4 před monstrem), subagent stojí za rodičem, pokud jsou ve stejné zóně. Hrdina chodí k cíli rychlostí 45 px/s. Činnost podle `currentTool`: čte (Read, Grep, Glob, web), píše (Edit, Write), příkaz (ostatní nástroje), přemýšlí (žádný nástroj, Task/Agent). Nečinný déle než 60 s spí. |
-| `sprites` | Pixelové matice (řádky znaků, znak = klíč palety), automatický obrys, cache vykreslených obrázků podle klíče (maže se při změně tématu). |
+| `main` | Canvas scény nahoře přes celou šířku tabu. Scéna je vysoká 120 pixelů; 1 pixel scény = celý počet CSS px (aspoň 2), zvolený tak, aby scéna měla asi 200 pixelů na šířku a zabírala nejvýš 65 % výšky tabu; šířka scény v pixelech pak plyne ze šířky tabu (aspoň 160, užší tab scénu zmenší). Backing store je celé číslo × logická velikost, takže pixely zůstanou ostré. Smyčka `requestAnimationFrame` ~30 fps jen při viditelném tabu (`visibilitychange`), přenačtení barev při změně tématu (`MutationObserver` na `class`/`style` u `body`). Pod scénou HTML (překresluje se 1× za sekundu, podle návrhu A, písmo 1,15× velikosti editoru): čtyři dlaždice (bojují / odpočívají, damage = tokeny viditelných agentů, cena dnes, odhad 5h limitu s barem, žlutý od 70 %, červený od 90 %), pod nimi na širokém tabu dva sloupce (na úzkém jeden): vlevo Party jako mřížka karet (portrét hrdiny v malém canvasu, jméno, projekt nebo rodič, štítek činnosti, název session, nástroj a soubor, HP bar s časem do zmizení, context bar, tokeny / cena / doba; subagent hned za rodičem), vpravo Damage meter (skládaný bar v barvách hrdinů + legenda, jméno a HP monstra) a 7 dní podle projektu. Bez agentů text "No agents running" a ve scéně tři spící hrdinové u ohně. |
+| `scene` | Pozadí se vykreslí jednou do offscreen canvasu (znovu při změně tématu nebo šířky): obloha v pásech s ditheringem, hvězdy a měsíc se září v tmavém tématu (ve světlém slunce), hory s osvětlenými svahy a sněhem na vrcholcích, kopce, les z procedurálních smrků, tráva, cesta, stan, poleno, kosti, tmavá tráva v popředí. Odstíny se míchají z barev tématu (`mix`, barvu převede 1×1 canvas). Dál hrdinové se stíny a HP barem, monstrum (Ogre a Slime, střídají se s barvou; dýchá, mrká, při zásahu blikne a odskočí, po porážce se rozpadne na částice a nové se vynoří), oheň se září a jiskrami, světlušky u ohně (jen tmavé téma), létající čísla pixelovým písmem 3×5 (úder od 2k tokenů je oranžový s "!"). Rozložení: tábor vlevo (hrdinové v elipse kolem ohně), bojiště u pravého okraje (řady po 3 před monstrem), subagent stojí vedle rodiče, pokud jsou ve stejné zóně. Hrdina chodí k cíli rychlostí 40 px/s. Činnost podle `currentTool` (ikonka vedle HP baru): čte (Read, Grep, Glob, web), píše (Edit, Write), příkaz (ostatní nástroje), přemýšlí (žádný nástroj, Task/Agent). Nečinný déle než 60 s spí. `look()` a `drawPortrait()` sdílí vzhled hrdiny s kartami. |
+| `sprites` | Pixelové matice (řádky znaků, znak = klíč palety), automatický obrys, cache vykreslených obrázků podle klíče (maže se při změně tématu). Tři povolání hrdinů (rytíř má vlastní útočný snímek, mág a lukostřelec jen výpad), panoš pro subagenty, pixelové písmo 3×5. |
 
 Rozšíření běží v každém okně VS Code zvlášť, ale zobrazuje vždy agenty ze všech projektů. Pro jednoduchost má každé okno vlastní watcher (stav je jen čtení, nic se nesdílí).
 
@@ -104,7 +104,14 @@ Stavy (`src/store.ts`):
 | jen `thinking` | přemýšlí |
 | `stop_reason: end_turn` nebo přerušení | hotovo / čeká na uživatele |
 
-Čekání na schválení (permission prompt) se v MVP nerozlišuje.
+### Pozornost (`attention`)
+
+Agent může mít navíc příznak `attention`, který ve scéně i v kartě červeně pulzuje:
+
+- **waiting** ("Needs you"): `tool_use` bez `tool_result`. `AskUserQuestion` a `ExitPlanMode` se berou jako čekání hned, ostatní nástroje po 20 s. `Task` / `Agent` se vynechávají (čekají na subagenta, ne na uživatele). Heuristika: dlouho běžící `Bash` může dát falešný poplach, schvalovací dialog se z transkriptu přímo nepozná.
+- **error**: poslední odpověď je API chyba (`isApiErrorMessage`). Příznak zmizí s další odpovědí nebo novým promptem.
+
+Chybný výsledek nástroje (`is_error`) se nepovažuje za problém, Claude je zpravidla sám opraví.
 
 ## 6. Metriky
 
@@ -136,9 +143,9 @@ Stavy (`src/store.ts`):
 |---|---|
 | Jen čtení transkriptů, bez hooks | Nic neměnit v uživatelově konfiguraci. Hooks lze přidat později jako přesnější zdroj stavu. |
 | Čisté TS + canvas, bez frameworku | Pixelart a jednoduchá scéna framework nepotřebují. |
-| Tab v editoru, ne panel dole | Volba uživatele pro MVP. `WebviewView` v panelu lze doplnit později. |
+| Tab v editoru, ne postranní panel | Volba uživatele: přehled je běžný tab mezi otevřenými soubory, který si může přesunout do libovolné skupiny editoru. Rozložení vychází z návrhu A (scéna nahoře, pod ní přehled) a využívá celou šířku tabu. Verze jako pevný postranní panel (`WebviewView`) byla zkoušena a zamítnuta. |
 | esbuild | Rychlé a jednoduché. |
-| Watcher se spouští při aktivaci rozšíření | Rozšíření se aktivuje až příkazem "Agent Extension: Open" (`activationEvents` prázdné), do té doby nic nesleduje. Po zavření tabu watcher běží dál (znovuotevření je okamžité). |
+| Watcher se spouští při aktivaci rozšíření | Rozšíření se aktivuje při startu editoru (`onStartupFinished`) nebo příkazem "Agent Extension: Open". Po zavření tabu watcher běží dál (znovuotevření je okamžité). |
 | Vše v tabu editoru, žádný Output channel | Přání uživatele: přehled jako běžný tab (jako otevřený soubor), nic v panelu dole. Ladicí výpis z fáze 3 byl odstraněn. |
 | Snapshot jen při změně | Host posílá celý snapshot (`src/types.ts`) do 250 ms po nových datech a 1× za sekundu kvůli časovým přechodům stavů, ale jen když se obsah liší. Uplynulé časy si webview počítá sám každou sekundu. Po načtení webview pošle `ready` a dostane aktuální stav. |
 | Testy parseru, pricingu a okna limitu | Parser je nejkřehčí kvůli nedokumentovanému formátu, výpočty ceny a oken jsou čisté funkce, které se snadno pokazí a snadno testují. Store a watcher se ověřují ručně na reálných datech. |
@@ -147,8 +154,17 @@ Stavy (`src/store.ts`):
 | Inkrementální čtení po bajtech | Offset se posune jen za poslední `\n`, neúplný řádek (i rozseknutý UTF-8 znak) se přečte celý příště. Když se soubor zmenší, čte se od začátku. |
 | Odhad limitu z lokálních dat | Přesné číslo lokálně není. |
 | Úder = přírůstek výstupních tokenů | Webview porovná `tokens.output` agenta s minulým snapshotem; přírůstek je jeden úder (číslo nad monstrem). Víc zpráv v jednom snapshotu (throttle 250 ms) se sloučí do jednoho úderu. Při prvním snapshotu se nic nespouští. |
-| Monstrum zatím dekorativní | 12 HP, každý úder ubere 1, po porážce zabliká a za 2,5 s se objeví nové v jiné barvě. Vazba na limit je mimo MVP. |
+| Damage přehled ve webview | Počítá ho scéna, ne host: součet úderů (výstupních tokenů) každého agenta od objevení aktuálního monstra. Vynuluje se, když se po porážce objeví nové monstrum, nebo po 5 minutách bez úderu. Po znovuotevření panelu začíná od nuly. |
+| Monstrum zatím dekorativní | 12 HP, každý úder ubere 1, po porážce zabliká a za 2,5 s se objeví nové s vyšším levelem, jiným tvarem nebo barvou. Vazba na limit je mimo MVP. |
+| HP bar hrdiny = čas do zmizení | Konstanta `HIDE_AFTER_MS` je v `src/types.ts`, sdílí ji store (skrývání) i webview (bar), takže bar dojde na nulu přesně ve chvíli, kdy agent zmizí ze snapshotu. Počítá se z `lastActivityAt` a hodin webview (stejný stroj). |
 | Barvy scény z tématu | Pozadí, zem, text a barvy hrdinů, monster a ohně z `--vscode-*` (hlavně `charts-*`); kůže, vlasy, kov a obrys jsou pevné, aby pixelart fungoval ve světlém i tmavém tématu. |
+| Čekání na uživatele jako heuristika | Bez hooks se čekání pozná jen nepřímo: nástroj bez výsledku po 20 s (sekce 5). Přesnější by byly hooks. Indikace je pulzující červená záře hrdiny s "?" / "!" a pulzující karta. |
+| Subagenti ve formaci kolem rodiče | Po dvou ve sloupci za rodičem (na bojišti) nebo od ohně pryč (v táboře), spojeni tečkovanou čárou. Sloupce vůdců na bojišti se podle počtu subagentů rozestupují. Karta rodiče ukazuje "+N sub". |
+| Barva podle projektu | Scéna přidělí každému viditelnému projektu vlastní barvu z `tints` (hash názvu projektu určuje první pokus, kolize se řeší posunem na další volnou). Barva drží, dokud je projekt viditelný. Při víc než 7 projektech se barvy opakují. Třída hrdiny (rytíř, mág, lukostřelec) podle čísla v názvu. |
+| Automatické otevření při startu | Nastavení `agentExtension.openOnStartup` (výchozí zapnuto). Při jedné skupině editoru se rozložení nastaví na 75 % / 25 % (`vscode.setEditorLayout`), panel se otevře vpravo a skupina se zamkne (`workbench.action.lockEditorGroup`); fokus se vrátí do první skupiny. Když už skupin je víc a poslední je prázdná (typicky rozložení obnovené z minulého startu), použije se ta a zamkne se. Jinak se panel otevře `Beside` bez změny rozložení a zamčení, aby se nepřeuspořádaly uživatelovy soubory. Webview panel se po restartu neobnovuje, proto se otevírá znovu. |
+| Interaktivita | Klik na hrdinu ve scéně vybere kartu (rozbalí detail: model, rozpad tokenů, posledních 5 nástrojů) a naopak. Vybraný hrdina má nad hlavou šipku, najetí myší ukáže tooltip. Výběr je jen stav webview. |
+| Skrytí agenta tlačítkem ✕ | Čistě stav webview (`dismissed`): agent i jeho subagenti zmizí ze scény i z karet, dokud se panel znovu nenačte. Nic se nemění ve `~/.claude`. |
+| 5h limit | Od 90 % dlaždice pulzuje červeně. |
 
 ## 9. Struktura repozitáře (plán)
 

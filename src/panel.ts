@@ -1,18 +1,27 @@
 import * as vscode from 'vscode';
 import { randomBytes } from 'crypto';
+import type { HostMessage, WebviewMessage } from './types';
 
 export class AgentPanel {
   private static current: AgentPanel | undefined;
 
-  static show(extensionUri: vscode.Uri) {
+  static show(extensionUri: vscode.Uri, onReady: () => void) {
     if (AgentPanel.current) {
       AgentPanel.current.panel.reveal();
       return;
     }
-    AgentPanel.current = new AgentPanel(extensionUri);
+    AgentPanel.current = new AgentPanel(extensionUri, onReady);
   }
 
-  private constructor(extensionUri: vscode.Uri) {
+  static isOpen() {
+    return AgentPanel.current !== undefined;
+  }
+
+  static post(message: HostMessage) {
+    void AgentPanel.current?.panel.webview.postMessage(message);
+  }
+
+  private constructor(extensionUri: vscode.Uri, onReady: () => void) {
     const distUri = vscode.Uri.joinPath(extensionUri, 'dist');
     this.panel = vscode.window.createWebviewPanel('agentExtension', 'Agent Extension', vscode.ViewColumn.Active, {
       enableScripts: true,
@@ -20,6 +29,9 @@ export class AgentPanel {
       retainContextWhenHidden: true,
     });
     this.panel.webview.html = this.html(this.panel.webview, vscode.Uri.joinPath(distUri, 'webview.js'));
+    this.panel.webview.onDidReceiveMessage((m: WebviewMessage) => {
+      if (m?.type === 'ready') onReady();
+    });
     this.panel.onDidDispose(() => (AgentPanel.current = undefined));
   }
 

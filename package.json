@@ -17,15 +17,35 @@
         "command": "agentExtension.open",
         "title": "Agent Extension: Open"
       }
-    ]
+    ],
+    "configuration": {
+      "title": "Agent Extension",
+      "properties": {
+        "agentExtension.limitBudgetTokens": {
+          "type": "number",
+          "default": 4000000,
+          "minimum": 0,
+          "description": "Rough token budget for a 5-hour window (input + output + cache writes, cache reads excluded). Used only to estimate how much of the plan limit is used."
+        },
+        "agentExtension.contextWindowTokens": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "description": "Context window size for the context bar. 0 = take it from the model."
+        }
+      }
+    }
   },
   "scripts": {
+    "vscode:prepublish": "npm run build",
     "build": "node esbuild.mjs",
-    "watch": "node esbuild.mjs --watch"
+    "watch": "node esbuild.mjs --watch",
+    "install:cursor": "vsce package --allow-missing-repository -o agent-extension.vsix && /Applications/Cursor.app/Contents/Resources/app/bin/cursor --install-extension agent-extension.vsix --force",
+    "test":"node --experimental-strip-types --no-warnings --test test/*.test.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
-    "@types/vscode": "^1.146.0",
+    "@types/vscode": "1.90.0",
     "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2"

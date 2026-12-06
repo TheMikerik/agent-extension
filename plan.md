@@ -23,58 +23,58 @@ Postup po krocích. Každý krok má kritérium "hotovo", které se ověří, ne
 
 ## Fáze 2: Parser transkriptů (nejdůležitější a nejkřehčí část)
 
-- [ ] Uložit 3 až 4 anonymizované vzorové jsonl do `test/fixtures/` (assistant s usage, tool_use, thinking, subagent, poškozený poslední řádek)
-- [ ] `src/parser.ts`: z řádku JSON vytvoří událost (`usage`, `tool`, `title`, `meta`), neznámé typy ignoruje, nikdy nevyhodí výjimku
-- [ ] Inkrementální čtení: drží byte offset, čte jen přírůstek, nedokončený poslední řádek nechá na příští čtení
-- [ ] Deduplikace usage podle `message.id` (ověřit na fixtures, jestli se duplikuje)
-- [ ] Testy (`node:test` nebo vitest, vyber jednodušší): usage součty, neúplný řádek, neznámý typ, deduplikace, extrakce `file_path` z `tool_use`
-- [ ] Rozhodnout z reálných dat a zapsat do DOKUMENTACE: jak poznat dokončený tah, formát souborů subagentů
+- [x] Uložit 3 až 4 anonymizované vzorové jsonl do `test/fixtures/` (assistant s usage, tool_use, thinking, subagent, poškozený poslední řádek)
+- [x] `src/parser.ts`: z řádku JSON vytvoří událost (`usage`, `tool`, `title`, `meta`), neznámé typy ignoruje, nikdy nevyhodí výjimku
+- [x] Inkrementální čtení: drží byte offset, čte jen přírůstek, nedokončený poslední řádek nechá na příští čtení
+- [x] Deduplikace usage podle `message.id` (ověřit na fixtures, jestli se duplikuje)
+- [x] Testy (`node:test`): usage součty, neúplný řádek, neznámý typ, deduplikace, extrakce `file_path` z `tool_use`
+- [x] Rozhodnout z reálných dat a zapsat do DOKUMENTACE: jak poznat dokončený tah, formát souborů subagentů
 
 **Hotovo, když:** `npm test` je zelený a součet tokenů z parseru sedí s ručním součtem na jedné reálné session.
 
 ## Fáze 3: Watcher a Store
 
-- [ ] `src/watcher.ts`: rekurzivní sledování `~/.claude/projects` (`fs.watch` + polling každých ~2 s jako záloha), ignoruje staré soubory (starší než 24 h se při startu nezpracovávají)
-- [ ] Počáteční načtení: u nedávných souborů přečíst celý soubor (tokeny od začátku session), u ostatních přeskočit
-- [ ] `src/store.ts`: `Agent { id, sessionId, parentId?, project, cwd, branch, title, model, tokens, cost, currentTool, currentFile, startedAt, lastActivityAt, state, contextTokens }`
-- [ ] Odvození stavu podle sekce 5 v DOKUMENTACI (běží, idle, hotovo, zmizí po 5 min), časovač pro přechody
-- [ ] Subagenti se vážou na rodiče podle adresáře `subagents/`
-- [ ] Názvy "Agent 1, 2, ..." stabilní po dobu života agenta
-- [ ] Výpis stavu do Output channelu pro ladění
+- [x] `src/watcher.ts`: rekurzivní sledování `~/.claude/projects` (`fs.watch` + polling každých ~2 s jako záloha), ignoruje staré soubory (starší než 24 h se při startu nezpracovávají)
+- [x] Počáteční načtení: u nedávných souborů přečíst celý soubor (tokeny od začátku session), u ostatních přeskočit
+- [x] `src/store.ts`: `Agent { id, sessionId, parentId?, project, cwd, branch, title, model, tokens, currentTool, currentFile, startedAt, lastActivityAt, state, contextTokens }` (`cost` až ve fázi 4)
+- [x] Odvození stavu podle sekce 5 v DOKUMENTACI (běží, idle, hotovo, zmizí po 5 min), časovač pro přechody
+- [x] Subagenti se vážou na rodiče podle adresáře `subagents/`
+- [x] Názvy "Agent 1, 2, ..." stabilní po dobu života agenta
+- [x] Výpis stavu do Output channelu pro ladění (ve fázi 5 nahrazeno výpisem v tabu)
 
 **Hotovo, když:** při spuštění Claude Code session se v Output channelu objeví agent s rostoucími tokeny a stav se přepne na idle a po 5 minutách zmizí.
 
 ## Fáze 4: Pricing, kontext a limit
 
-- [ ] `src/pricing.ts`: tabulka cen podle modelu, fallback pro neznámý model (označit cenu jako odhad)
-- [ ] Výpočet ceny z usage (input, output, cache read, cache write 5m / 1h)
-- [ ] Context window: poslední assistant zpráva, maximum modelu z konfigurace
-- [ ] `src/limits.ts`: součet tokenů za posledních 5 h, nastavení `agentExtension.limitBudgetTokens` (výchozí odhad pro Pro)
-- [ ] Statistiky: tokeny a cena dnes a za 7 dní, podle projektu (z jsonl `timestamp`)
-- [ ] Testy pricingu a okna 5 h
+- [x] `src/pricing.ts`: tabulka cen podle modelu, fallback pro neznámý model (označit cenu jako odhad)
+- [x] Výpočet ceny z usage (input, output, cache read, cache write 5m / 1h)
+- [x] Context window: poslední assistant zpráva, maximum modelu z konfigurace
+- [x] `src/limits.ts`: součet tokenů za posledních 5 h, nastavení `agentExtension.limitBudgetTokens` (výchozí odhad pro Pro)
+- [x] Statistiky: tokeny a cena dnes a za 7 dní, podle projektu (z jsonl `timestamp`)
+- [x] Testy pricingu a okna 5 h
 
 **Hotovo, když:** cena jedné reálné session je řádově v souladu s tím, co ukazuje `/cost` nebo `ccusage` (pokud ho máš), a odhad limitu reaguje na novou aktivitu.
 
 ## Fáze 5: Komunikace host a webview
 
-- [ ] Typy zpráv sdílené mezi `src/` a `webview/` (jeden soubor `types.ts`)
-- [ ] Host posílá snapshot celého stavu po změně (throttle ~250 ms) a při otevření panelu
-- [ ] Webview při načtení pošle `ready`
-- [ ] Webview dostává jen agregace a názvy souborů, ne texty zpráv
-- [ ] Zatím jednoduchý textový výpis agentů ve webview
+- [x] Typy zpráv sdílené mezi `src/` a `webview/` (jeden soubor `types.ts`)
+- [x] Host posílá snapshot celého stavu po změně (throttle ~250 ms) a při otevření panelu
+- [x] Webview při načtení pošle `ready`
+- [x] Webview dostává jen agregace a názvy souborů, ne texty zpráv
+- [x] Zatím jednoduchý textový výpis agentů ve webview
 
 **Hotovo, když:** v tabu se živě mění seznam agentů, tokeny a čas.
 
 ## Fáze 6: Scéna (canvas, sprity z kódu)
 
-- [ ] Canvas s `image-rendering: pixelated`, pevné logické rozlišení (např. 320×180) škálované na šířku panelu, `ResizeObserver`
-- [ ] Barvy z CSS proměnných VS Code (`--vscode-*`), čtení při změně tématu
-- [ ] `webview/sprites.ts`: pixelové matice hrdiny (2 až 3 varianty barev), monstra, ohně; jednoduchý renderer palety
-- [ ] Animace: idle (u ohně), chůze mezi táborem a bojištěm, útok, zásah monstra, přemýšlení, píše, čte, spí
-- [ ] Layout: bojiště vpravo s monstrem, tábor vlevo s ohněm; hrdinové se rozmístí podle počtu, subagenti menší u rodiče
-- [ ] Číslo s tokeny vyletí při každé nové assistant zprávě (z delty tokenů)
-- [ ] Vynucení limitu animací: `requestAnimationFrame` jen když je panel viditelný (jinak stop)
-- [ ] Monstrum: HP bar (zatím dekorativní, později vazba na limit), respawn po "porážce" (např. po N tazích)
+- [x] Canvas s `image-rendering: pixelated`, pevné logické rozlišení (např. 320×180) škálované na šířku panelu, `ResizeObserver`
+- [x] Barvy z CSS proměnných VS Code (`--vscode-*`), čtení při změně tématu
+- [x] `webview/sprites.ts`: pixelové matice hrdiny (2 až 3 varianty barev), monstra, ohně; jednoduchý renderer palety
+- [x] Animace: idle (u ohně), chůze mezi táborem a bojištěm, útok, zásah monstra, přemýšlení, píše, čte, spí
+- [x] Layout: bojiště vpravo s monstrem, tábor vlevo s ohněm; hrdinové se rozmístí podle počtu, subagenti menší u rodiče
+- [x] Číslo s tokeny vyletí při každé nové assistant zprávě (z delty tokenů)
+- [x] Vynucení limitu animací: `requestAnimationFrame` jen když je panel viditelný (jinak stop)
+- [x] Monstrum: HP bar (zatím dekorativní, později vazba na limit), respawn po "porážce" (např. po N tazích)
 
 **Hotovo, když:** s dvěma souběžnými Claude Code sessions vidíš dva hrdiny, kteří vyrazí do boje, a po skončení se vrátí do tábora.
 

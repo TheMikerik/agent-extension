@@ -1,0 +1,33 @@
+{
+  "name": "agent-extension",
+  "displayName": "Agent Extension",
+  "description": "Read-only pixel-art RPG dashboard of running Claude Code agents.",
+  "version": "0.0.1",
+  "publisher": "your-publisher",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "main": "./dist/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "commands": [
+      {
+        "command": "agentExtension.open",
+        "title": "Agent Extension: Open"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/vscode": "^1.146.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}

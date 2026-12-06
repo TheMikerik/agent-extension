@@ -1,0 +1,45 @@
+import * as vscode from 'vscode';
+import { randomBytes } from 'crypto';
+
+export class AgentPanel {
+  private static current: AgentPanel | undefined;
+
+  static show(extensionUri: vscode.Uri) {
+    if (AgentPanel.current) {
+      AgentPanel.current.panel.reveal();
+      return;
+    }
+    AgentPanel.current = new AgentPanel(extensionUri);
+  }
+
+  private constructor(extensionUri: vscode.Uri) {
+    const distUri = vscode.Uri.joinPath(extensionUri, 'dist');
+    this.panel = vscode.window.createWebviewPanel('agentExtension', 'Agent Extension', vscode.ViewColumn.Active, {
+      enableScripts: true,
+      localResourceRoots: [distUri],
+      retainContextWhenHidden: true,
+    });
+    this.panel.webview.html = this.html(this.panel.webview, vscode.Uri.joinPath(distUri, 'webview.js'));
+    this.panel.onDidDispose(() => (AgentPanel.current = undefined));
+  }
+
+  private readonly panel: vscode.WebviewPanel;
+
+  private html(webview: vscode.Webview, scriptUri: vscode.Uri) {
+    const nonce = randomBytes(16).toString('base64');
+    const csp = `default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}';`;
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="${csp}">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent Extension</title>
+</head>
+<body>
+<div id="root"></div>
+<script nonce="${nonce}" src="${webview.asWebviewUri(scriptUri)}"></script>
+</body>
+</html>`;
+  }
+}

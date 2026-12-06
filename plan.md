@@ -4,20 +4,20 @@ Postup po krocích. Každý krok má kritérium "hotovo", které se ověří, ne
 
 ## Fáze 0: Příprava
 
-- [ ] `git init`, `.gitignore` (node_modules, dist, *.vsix), licence MIT
-- [ ] Repo na GitHubu (`gh repo create`), první commit s CLAUDE.md, DOKUMENTACE.md, plan.md
-- [ ] Ověřit Node a npm (`node -v`), nainstalovat `@types/vscode`, `typescript`, `esbuild`, `@vscode/vsce`
+- [x] `git init`, `.gitignore` (node_modules, dist, *.vsix), licence MIT
+- [x] Repo na GitHubu (`gh repo create`), první commit s CLAUDE.md, DOKUMENTACE.md, plan.md
+- [x] Ověřit Node a npm (`node -v`), nainstalovat `@types/vscode`, `typescript`, `esbuild`, `@vscode/vsce`
 
 **Hotovo, když:** repo je na GitHubu a `npm install` projde.
 
 ## Fáze 1: Kostra extension
 
-- [ ] `package.json`: `name`, `publisher` (placeholder), `engines.vscode`, `main`, příkaz `agentExtension.open` ("Agent Extension: Open")
-- [ ] `tsconfig.json`, `esbuild.mjs` (bundle `src/extension.ts` do `dist/extension.js`, `webview/main.ts` do `dist/webview.js`), skripty `build`, `watch`
-- [ ] `src/extension.ts`: registrace příkazu
-- [ ] `src/panel.ts`: `createWebviewPanel` v editoru, CSP, `localResourceRoots`, jedna instance (druhé spuštění panel jen zobrazí)
-- [ ] `webview/main.ts` + HTML šablona: zatím jen text "Hello"
-- [ ] `.vscode/launch.json` pro F5
+- [x] `package.json`: `name`, `publisher` (placeholder), `engines.vscode`, `main`, příkaz `agentExtension.open` ("Agent Extension: Open")
+- [x] `tsconfig.json`, `esbuild.mjs` (bundle `src/extension.ts` do `dist/extension.js`, `webview/main.ts` do `dist/webview.js`), skripty `build`, `watch`
+- [x] `src/extension.ts`: registrace příkazu
+- [x] `src/panel.ts`: `createWebviewPanel` v editoru, CSP, `localResourceRoots`, jedna instance (druhé spuštění panel jen zobrazí)
+- [x] `webview/main.ts` + HTML šablona: zatím jen text "Hello"
+- [x] `.vscode/launch.json` pro F5
 
 **Hotovo, když:** F5 otevře Extension Development Host a příkaz otevře tab s textem, a to ve VS Code i v Cursoru.
 

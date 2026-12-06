@@ -1,0 +1,122 @@
+# Plán vývoje (MVP)
+
+Postup po krocích. Každý krok má kritérium "hotovo", které se ověří, než se jde dál. Odškrtávej `[x]` průběžně.
+
+## Fáze 0: Příprava
+
+- [ ] `git init`, `.gitignore` (node_modules, dist, *.vsix), licence MIT
+- [ ] Repo na GitHubu (`gh repo create`), první commit s CLAUDE.md, DOKUMENTACE.md, plan.md
+- [ ] Ověřit Node a npm (`node -v`), nainstalovat `@types/vscode`, `typescript`, `esbuild`, `@vscode/vsce`
+
+**Hotovo, když:** repo je na GitHubu a `npm install` projde.
+
+## Fáze 1: Kostra extension
+
+- [ ] `package.json`: `name`, `publisher` (placeholder), `engines.vscode`, `main`, příkaz `agentExtension.open` ("Agent Extension: Open")
+- [ ] `tsconfig.json`, `esbuild.mjs` (bundle `src/extension.ts` do `dist/extension.js`, `webview/main.ts` do `dist/webview.js`), skripty `build`, `watch`
+- [ ] `src/extension.ts`: registrace příkazu
+- [ ] `src/panel.ts`: `createWebviewPanel` v editoru, CSP, `localResourceRoots`, jedna instance (druhé spuštění panel jen zobrazí)
+- [ ] `webview/main.ts` + HTML šablona: zatím jen text "Hello"
+- [ ] `.vscode/launch.json` pro F5
+
+**Hotovo, když:** F5 otevře Extension Development Host a příkaz otevře tab s textem, a to ve VS Code i v Cursoru.
+
+## Fáze 2: Parser transkriptů (nejdůležitější a nejkřehčí část)
+
+- [ ] Uložit 3 až 4 anonymizované vzorové jsonl do `test/fixtures/` (assistant s usage, tool_use, thinking, subagent, poškozený poslední řádek)
+- [ ] `src/parser.ts`: z řádku JSON vytvoří událost (`usage`, `tool`, `title`, `meta`), neznámé typy ignoruje, nikdy nevyhodí výjimku
+- [ ] Inkrementální čtení: drží byte offset, čte jen přírůstek, nedokončený poslední řádek nechá na příští čtení
+- [ ] Deduplikace usage podle `message.id` (ověřit na fixtures, jestli se duplikuje)
+- [ ] Testy (`node:test` nebo vitest, vyber jednodušší): usage součty, neúplný řádek, neznámý typ, deduplikace, extrakce `file_path` z `tool_use`
+- [ ] Rozhodnout z reálných dat a zapsat do DOKUMENTACE: jak poznat dokončený tah, formát souborů subagentů
+
+**Hotovo, když:** `npm test` je zelený a součet tokenů z parseru sedí s ručním součtem na jedné reálné session.
+
+## Fáze 3: Watcher a Store
+
+- [ ] `src/watcher.ts`: rekurzivní sledování `~/.claude/projects` (`fs.watch` + polling každých ~2 s jako záloha), ignoruje staré soubory (starší než 24 h se při startu nezpracovávají)
+- [ ] Počáteční načtení: u nedávných souborů přečíst celý soubor (tokeny od začátku session), u ostatních přeskočit
+- [ ] `src/store.ts`: `Agent { id, sessionId, parentId?, project, cwd, branch, title, model, tokens, cost, currentTool, currentFile, startedAt, lastActivityAt, state, contextTokens }`
+- [ ] Odvození stavu podle sekce 5 v DOKUMENTACI (běží, idle, hotovo, zmizí po 5 min), časovač pro přechody
+- [ ] Subagenti se vážou na rodiče podle adresáře `subagents/`
+- [ ] Názvy "Agent 1, 2, ..." stabilní po dobu života agenta
+- [ ] Výpis stavu do Output channelu pro ladění
+
+**Hotovo, když:** při spuštění Claude Code session se v Output channelu objeví agent s rostoucími tokeny a stav se přepne na idle a po 5 minutách zmizí.
+
+## Fáze 4: Pricing, kontext a limit
+
+- [ ] `src/pricing.ts`: tabulka cen podle modelu, fallback pro neznámý model (označit cenu jako odhad)
+- [ ] Výpočet ceny z usage (input, output, cache read, cache write 5m / 1h)
+- [ ] Context window: poslední assistant zpráva, maximum modelu z konfigurace
+- [ ] `src/limits.ts`: součet tokenů za posledních 5 h, nastavení `agentExtension.limitBudgetTokens` (výchozí odhad pro Pro)
+- [ ] Statistiky: tokeny a cena dnes a za 7 dní, podle projektu (z jsonl `timestamp`)
+- [ ] Testy pricingu a okna 5 h
+
+**Hotovo, když:** cena jedné reálné session je řádově v souladu s tím, co ukazuje `/cost` nebo `ccusage` (pokud ho máš), a odhad limitu reaguje na novou aktivitu.
+
+## Fáze 5: Komunikace host a webview
+
+- [ ] Typy zpráv sdílené mezi `src/` a `webview/` (jeden soubor `types.ts`)
+- [ ] Host posílá snapshot celého stavu po změně (throttle ~250 ms) a při otevření panelu
+- [ ] Webview při načtení pošle `ready`
+- [ ] Webview dostává jen agregace a názvy souborů, ne texty zpráv
+- [ ] Zatím jednoduchý textový výpis agentů ve webview
+
+**Hotovo, když:** v tabu se živě mění seznam agentů, tokeny a čas.
+
+## Fáze 6: Scéna (canvas, sprity z kódu)
+
+- [ ] Canvas s `image-rendering: pixelated`, pevné logické rozlišení (např. 320×180) škálované na šířku panelu, `ResizeObserver`
+- [ ] Barvy z CSS proměnných VS Code (`--vscode-*`), čtení při změně tématu
+- [ ] `webview/sprites.ts`: pixelové matice hrdiny (2 až 3 varianty barev), monstra, ohně; jednoduchý renderer palety
+- [ ] Animace: idle (u ohně), chůze mezi táborem a bojištěm, útok, zásah monstra, přemýšlení, píše, čte, spí
+- [ ] Layout: bojiště vpravo s monstrem, tábor vlevo s ohněm; hrdinové se rozmístí podle počtu, subagenti menší u rodiče
+- [ ] Číslo s tokeny vyletí při každé nové assistant zprávě (z delty tokenů)
+- [ ] Vynucení limitu animací: `requestAnimationFrame` jen když je panel viditelný (jinak stop)
+- [ ] Monstrum: HP bar (zatím dekorativní, později vazba na limit), respawn po "porážce" (např. po N tazích)
+
+**Hotovo, když:** s dvěma souběžnými Claude Code sessions vidíš dva hrdiny, kteří vyrazí do boje, a po skončení se vrátí do tábora.
+
+## Fáze 7: UI nad scénou
+
+- [ ] Souhrn nahoře: počet běžících agentů, celkové tokeny, odhad limitu (procenta a bar)
+- [ ] Karta agenta: název, projekt, aktuální soubor / činnost, tokeny, cena, doba běhu, context bar
+- [ ] Damage přehled: tokeny každého agenta za aktuální souboj (zpráva o boji se resetuje po porážce monstra nebo po 5 minutách bez aktivity)
+- [ ] Sekce statistik (dnes, 7 dní, podle projektu)
+- [ ] Prázdný stav: "Žádní agenti nebězí" s hrdiny spícími v táboře
+
+**Hotovo, když:** všechny údaje z požadavků (projekt, soubor, tokeny, cena, doba, kontext, počet agentů, limit) jsou vidět a sedí s daty ve Store.
+
+## Fáze 8: Ověření v reálném provozu
+
+- [ ] Týden běžného používání, sleduj: falešně "běžící" agenti, zmeškané agenty, výkon (CPU při 10+ sessions)
+- [ ] Doladit prahy stavů a zapsat je do DOKUMENTACE (sekce 5 a 10)
+- [ ] Zkontrolovat chování při více oknech Cursoru / VS Code zároveň
+- [ ] Zkontrolovat chování při přepnutí tématu světlé / tmavé
+- [ ] Ověřit na Cursoru i VS Code
+- [ ] Kalibrovat rozpočet limitu Pro podle skutečných omezení, která potkáš
+
+**Hotovo, když:** žádný z bodů nepůsobí rušivě po celý týden.
+
+## Fáze 9: Zabalení (pro sebe)
+
+- [ ] README: co to je, screenshot, instalace z `.vsix`, nastavení
+- [ ] Ikona rozšíření
+- [ ] `npx vsce package`, nainstalovat `.vsix` do Cursoru a VS Code, ověřit, že běží bez F5
+- [ ] Aktualizovat DOKUMENTACI (struktura, příkazy) a sekci příkazů v CLAUDE.md
+
+**Hotovo, když:** rozšíření běží z nainstalovaného `.vsix` v obou editorech.
+
+## Později (mimo MVP)
+
+- Monstrum jako limit (HP = zbývající limit)
+- Dungeon s místnostmi podle projektů
+- Levely hrdinů a trvalé XP
+- Replay session
+- Sprity generované AI
+- Třídy hrdinů podle nástroje
+- Panel dole (WebviewView) a status bar
+- Hooks jako přesnější zdroj stavu
+- Přesnější limit přes neoficiální endpoint (volitelně)
+- Publikace: VS Code Marketplace (vsce, publisher, PAT) a Open VSX (ovsx) pro Cursor
